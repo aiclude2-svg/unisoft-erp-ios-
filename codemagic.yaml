@@ -1,0 +1,62 @@
+workflows:
+  ios-unsigned-ipa:
+    name: Build Unsigned iOS IPA
+    max_build_duration: 30
+    environment:
+      xcode: latest
+    scripts:
+      - name: Create Xcode Project & Build Unsigned IPA
+        script: |
+          mkdir -p UNISOFT_ERP
+          cat << 'EOF' > UNISOFT_ERP/App.swift
+          import SwiftUI
+          import WebKit
+
+          @main
+          struct UNISOFTApp: App {
+              var body: some Scene {
+                  WindowGroup {
+                      WebView(url: URL(string: "https://tblerp.online")!)
+                          .ignoresSafeArea(.container, edges: .bottom)
+                  }
+              }
+          }
+
+          struct WebView: UIViewRepresentable {
+              let url: URL
+              func makeUIView(context: Context) -> WKWebView {
+                  let webView = WKWebView()
+                  webView.load(URLRequest(url: url))
+                  return webView
+              }
+              func updateUIView(_ uiView: WKWebView, context: Context) {}
+          }
+          EOF
+
+          cat << 'EOF' > project.yml
+          name: UNISOFT_ERP
+          options:
+            bundleIdPrefix: com.unisoft
+          targets:
+            UNISOFT_ERP:
+              type: application
+              platform: iOS
+              deploymentTarget: "15.0"
+              sources: [UNISOFT_ERP]
+              settings:
+                base:
+                  GENERATE_INFOPLIST_FILE: YES
+                  INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+                  INFOPLIST_KEY_UILaunchScreen_Generation: YES
+                  CODE_SIGNING_ALLOWED: NO
+                  CODE_SIGNING_REQUIRED: NO
+          EOF
+
+          brew install xcodegen
+          xcodegen generate
+          xcodebuild -project UNISOFT_ERP.xcodeproj -scheme UNISOFT_ERP -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+          mkdir -p Payload
+          cp -r ~/Library/Developer/Xcode/DerivedData/*/Build/Products/Release-iphoneos/UNISOFT_ERP.app Payload/
+          zip -r UNISOFT_ERP.ipa Payload
+    artifacts:
+      - UNISOFT_ERP.ipa
